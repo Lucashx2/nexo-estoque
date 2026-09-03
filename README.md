@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nexo Estoque
 
-## Getting Started
+Sistema de controle de estoque para pequenos vendedores. O projeto reúne cadastros, movimentações, inventário, reposição, compras, indicadores e auditoria em uma única aplicação.
 
-First, run the development server:
+## Tecnologias
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Next.js 16 com App Router
+- React 19 e TypeScript
+- Tailwind CSS
+- Supabase para banco de dados e autenticação
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Configuração local
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Instale as dependências com `npm install`.
+2. Crie o arquivo `.env.local` a partir de `.env.example`.
+3. Informe a URL e a chave publicável do projeto Supabase.
+4. Execute as migrations de `src/lib/supabase/migrations` na ordem numérica.
+5. Inicie o projeto com `npm run dev`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+A aplicação fica disponível em `http://localhost:3000`.
 
-## Learn More
+## Comandos
 
-To learn more about Next.js, take a look at the following resources:
+- `npm run dev`: inicia o ambiente de desenvolvimento.
+- `npm run lint`: verifica o padrão do código.
+- `npm run build`: gera a versão de produção.
+- `npm start`: inicia a versão compilada.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Perfis de acesso
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Administrador: acesso completo, usuários e configurações.
+- Gerente: aprova inventários e pedidos de compra.
+- Comprador: cria e acompanha pedidos de compra.
+- Operador: executa cadastros e movimentações de estoque.
 
-## Deploy on Vercel
+As permissões também são aplicadas no banco por meio de Row Level Security e funções auditadas.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Operação
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Os relatórios permitem exportar estoque, movimentações, inventários, compras e auditoria em CSV. A retenção dos logs é configurada no próprio sistema.
+
+Em produção, mantenha os backups agendados do Supabase ativos e teste periodicamente a restauração dos dados.
