@@ -1,6 +1,8 @@
+import Link from "next/link";
+import { FormularioAcesso } from "@/components/conta/formulario-acesso";
 import { ShieldAlert, UserPlus, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { atualizarUsuario, cadastrarUsuario } from "./actions";
+import { atualizarUsuario, cadastrarUsuario, enviarRecuperacaoUsuario } from "./actions";
 
 type UsuariosPageProps = {
   searchParams: Promise<{
@@ -70,6 +72,7 @@ export default async function UsuariosPage({
         <p className="mt-2 text-slate-600 dark:text-slate-300">
           Controle o acesso conforme a responsabilidade de cada pessoa.
         </p>
+      <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">O titular pode trocar senha e e-mail em <Link href="/conta" className="font-semibold text-emerald-700 dark:text-emerald-400">Minha conta</Link>. Para ajudar outro usuário, envie a recuperação ao e-mail cadastrado.</p>
       </header>
 
       {parametros.sucesso && (
@@ -217,6 +220,12 @@ export default async function UsuariosPage({
                       </button>
                     </div>
                   </form>
+                  {usuario.ativo && <div className="mt-5">
+                    <FormularioAcesso action={enviarRecuperacaoUsuario} texto="Enviar recuperação de senha">
+                      <input type="hidden" name="usuarioId" value={usuario.id} />
+                      <p className="text-sm text-slate-600 dark:text-slate-300">O código será enviado para {usuario.email}. O usuário define a nova senha na tela de recuperação.</p>
+                    </FormularioAcesso>
+                  </div>}
                 </details>
               );
             })}

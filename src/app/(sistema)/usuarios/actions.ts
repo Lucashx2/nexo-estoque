@@ -4,6 +4,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { criarAcessoIsolado } from "@/lib/supabase/acesso-isolado";
 
 function mensagemUrl(mensagem: string) {
   return encodeURIComponent(mensagem);
@@ -187,4 +188,25 @@ export async function atualizarUsuario(formData: FormData) {
   redirect(
     `/usuarios?sucesso=${mensagemUrl("Usuário atualizado.")}`,
   );
+}
+
+export async function enviarRecuperacaoUsuario(formData: FormData) {
+  const supabase = await administradorAutenticado();
+  const usuarioId = String(formData.get("usuarioId") ?? "");
+  const { data: empresaId, error: erroEmpresa } = await supabase.rpc("empresa_atual");
+  if (erroEmpresa || !empresaId) {
+    redirect(`/usuarios?erro=${mensagemUrl("Não foi possível identificar sua empresa.")}`);
+  }
+  const { data: usuario, error } = await supabase
+    .from("usuarios").select("email, ativo")
+    .eq("id", usuarioId).eq("empresa_id", empresaId).maybeSingle();
+  if (error || !usuario?.ativo) {
+    redirect(`/usuarios?erro=${mensagemUrl("Selecione um usuário ativo da sua empresa.")}`);
+  }
+  const cliente = criarAcessoIsolado();
+  const { error: erroEnvio } = await cliente.auth.resetPasswordForEmail(usuario.email);
+  if (erroEnvio) {
+    redirect(`/usuarios?erro=${mensagemUrl("Não foi possível enviar agora. Aguarde e verifique o serviço de e-mail se o problema persistir.")}`);
+  }
+  redirect(`/usuarios?sucesso=${mensagemUrl("Recuperação solicitada para o e-mail cadastrado. O usuário deve conferir a caixa de entrada e o spam.")}`);
 }

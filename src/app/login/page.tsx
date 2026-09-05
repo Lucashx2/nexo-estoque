@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { entrar } from "./actions";
 
 type LoginPageProps = {
@@ -78,6 +79,7 @@ export default async function LoginPage({
             Entrar
           </button>
         </form>
+        <Link href="/recuperar-senha" className="mt-5 block text-center text-sm font-semibold text-emerald-700 dark:text-emerald-400">Esqueci minha senha</Link>
       </section>
     </main>
   );

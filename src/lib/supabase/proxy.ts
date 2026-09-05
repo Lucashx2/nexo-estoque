@@ -9,6 +9,7 @@ const rotasPrivadas = [
   "/compras",
   "/relatorios",
   "/usuarios",
+  "/conta",
   "/cadastros",
   "/fornecedores",
   "/importacao",
