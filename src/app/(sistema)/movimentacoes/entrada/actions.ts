@@ -136,7 +136,7 @@ export async function registrarEntrada(
 
     if (detalhes.includes("sem permissão")) {
       mensagem =
-        "Seu usuário não possui permissão para registrar entradas.";
+        "Sua conta não possui permissão para registrar entradas.";
     } else if (
       detalhes.includes("produto inválido")
     ) {

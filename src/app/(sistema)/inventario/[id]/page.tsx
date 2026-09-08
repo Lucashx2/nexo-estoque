@@ -423,7 +423,7 @@ export default async function InventarioDetalhePage({
                           {item.exige_aprovacao && (
                             <p className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
                               <AlertTriangle size={15} />
-                              Exige aprovação gerencial
+                              Exige confirmação adicional
                             </p>
                           )}
 
@@ -497,7 +497,7 @@ export default async function InventarioDetalhePage({
                                 type="submit"
                                 className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
                               >
-                                Aprovar e ajustar
+                                Confirmar e ajustar
                               </button>
                             </form>
                           ) : item.status ===

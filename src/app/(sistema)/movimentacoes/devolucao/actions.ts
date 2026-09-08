@@ -90,7 +90,7 @@ export async function registrarDevolucao(
 
     if (detalhes.includes("sem permissão")) {
       mensagem =
-        "Seu usuário não possui permissão para essa devolução.";
+        "Sua conta não possui permissão para essa devolução.";
     } else if (detalhes.includes("movimento de")) {
       mensagem =
         "O movimento de origem não está mais disponível.";

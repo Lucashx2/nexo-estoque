@@ -110,7 +110,7 @@ export default async function AjustePage({
         </div>
         <p className="mt-4 text-slate-600 dark:text-slate-300">
           Corrija uma diferença identificada fora do inventário.
-          Esta operação exige perfil de gestor.
+          Informe o motivo para manter a correção registrada no histórico.
         </p>
       </header>
 

@@ -8,12 +8,12 @@ const rotasPrivadas = [
   "/inventario",
   "/compras",
   "/relatorios",
-  "/usuarios",
-  "/conta",
   "/cadastros",
   "/fornecedores",
   "/importacao",
 ];
+
+const rotasDeAcesso = ["/login", "/registro"];
 
 export async function atualizarSessao(request: NextRequest) {
   let response = NextResponse.next({
@@ -63,10 +63,7 @@ export async function atualizarSessao(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (
-    autenticado &&
-    request.nextUrl.pathname.startsWith("/login")
-  ) {
+  if (autenticado && rotasDeAcesso.includes(request.nextUrl.pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/painel";
     return NextResponse.redirect(url);

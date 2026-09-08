@@ -32,11 +32,7 @@ function erroCompra(detalhesOriginais: string) {
   const detalhes = detalhesOriginais.toLowerCase();
 
   if (detalhes.includes("sem permissão")) {
-    return "Seu usuário não possui permissão para esta operação.";
-  }
-
-  if (detalhes.includes("perfil gestor")) {
-    return "A aprovação ou rejeição exige perfil de gestor.";
+    return "Sua conta não possui permissão para esta operação.";
   }
 
   if (detalhes.includes("transição")) {

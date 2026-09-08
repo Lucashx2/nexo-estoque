@@ -56,12 +56,11 @@ export async function salvarConfiguracoes(
   );
 
   if (error) {
-    const detalhes = error.message.toLowerCase();
-    const mensagem = detalhes.includes("administrador")
-      ? "As configurações exigem perfil administrador."
-      : "Não foi possível salvar as configurações.";
-
-    redirect(`/relatorios?erro=${mensagemUrl(mensagem)}`);
+    redirect(
+      `/relatorios?erro=${mensagemUrl(
+        "Não foi possível salvar as configurações.",
+      )}`,
+    );
   }
 
   revalidatePath("/relatorios");
@@ -80,13 +79,11 @@ export async function limparLogs() {
   );
 
   if (error) {
-    const mensagem = error.message
-      .toLowerCase()
-      .includes("administrador")
-      ? "A limpeza exige perfil administrador."
-      : "Não foi possível executar a retenção de logs.";
-
-    redirect(`/relatorios?erro=${mensagemUrl(mensagem)}`);
+    redirect(
+      `/relatorios?erro=${mensagemUrl(
+        "Não foi possível executar a retenção de logs.",
+      )}`,
+    );
   }
 
   revalidatePath("/relatorios");

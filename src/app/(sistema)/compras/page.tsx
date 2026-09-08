@@ -31,9 +31,9 @@ const data = new Intl.DateTimeFormat("pt-BR");
 
 const nomesStatus: Record<string, string> = {
   rascunho: "Rascunho",
-  em_revisao: "Em revisão",
-  aprovado: "Aprovado",
-  rejeitado: "Rejeitado",
+  em_revisao: "Aguardando envio",
+  aprovado: "Pronto para envio",
+  rejeitado: "Revisão necessária",
   enviado: "Enviado",
   parcialmente_recebido: "Parcialmente recebido",
   recebido: "Recebido",
@@ -108,6 +108,7 @@ export default async function ComprasPage({
         "rascunho",
         "em_revisao",
         "aprovado",
+        "rejeitado",
         "enviado",
         "parcialmente_recebido",
       ].includes(pedido.status),

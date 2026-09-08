@@ -112,7 +112,7 @@ export async function registrarAjuste(
 
     if (detalhes.includes("perfil gestor")) {
       mensagem =
-        "O ajuste manual exige perfil de gestor ou administrador.";
+        "Não foi possível confirmar o ajuste neste negócio.";
     } else if (detalhes.includes("saldo insuficiente")) {
       mensagem =
         "A quantidade é maior que o saldo disponível.";

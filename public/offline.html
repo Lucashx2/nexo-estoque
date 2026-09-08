@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#047857" />
+    <title>Sem conexão | Nexo Estoque</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        align-items: center;
+        background: #f1f5f9;
+        color: #0f172a;
+        display: flex;
+        font-family: Arial, sans-serif;
+        justify-content: center;
+        margin: 0;
+        min-height: 100vh;
+        padding: 24px;
+      }
+      main {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        max-width: 440px;
+        padding: 32px;
+        text-align: center;
+        width: 100%;
+      }
+      strong { color: #047857; }
+      h1 { font-size: 28px; margin: 20px 0 12px; }
+      p { color: #475569; line-height: 1.6; margin: 0 0 24px; }
+      button {
+        background: #047857;
+        border: 0;
+        border-radius: 8px;
+        color: white;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: 700;
+        padding: 12px 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <strong>Nexo Estoque</strong>
+      <h1>Você está sem conexão</h1>
+      <p>Conecte-se à internet para consultar e atualizar os dados do estoque.</p>
+      <button type="button" onclick="window.location.reload()">Tentar novamente</button>
+    </main>
+  </body>
+</html>

@@ -236,7 +236,7 @@ export async function GET(
       .from("pedidos_compra")
       .select(`
         numero, status, previsao_entrega, valor_total, criado_em,
-        aprovado_em, enviado_em, primeiro_recebimento_em,
+        enviado_em, primeiro_recebimento_em,
         recebido_em, encerrado_em, fornecedores (
           razao_social, nome_fantasia
         )
@@ -245,7 +245,7 @@ export async function GET(
 
     cabecalho = [
       "Número", "Fornecedor", "Status", "Valor", "Previsão",
-      "Criação", "Aprovação", "Envio", "Primeiro recebimento",
+      "Criação", "Envio", "Primeiro recebimento",
       "Recebimento total", "Encerramento",
     ];
     linhas = data?.map((item) => {
@@ -257,7 +257,6 @@ export async function GET(
         item.valor_total,
         item.previsao_entrega,
         item.criado_em,
-        item.aprovado_em,
         item.enviado_em,
         item.primeiro_recebimento_em,
         item.recebido_em,

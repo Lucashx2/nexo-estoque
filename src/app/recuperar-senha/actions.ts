@@ -1,46 +1,64 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { criarAcessoIsolado } from "@/lib/supabase/acesso-isolado";
-import { emailValido, erroNovaSenha } from "@/lib/auth/validacao";
+import { obterOrigemAplicacao } from "@/lib/auth/origem";
+import { emailValido } from "@/lib/auth/validacao";
+import { createClient } from "@/lib/supabase/server";
 
 function voltar(tipo: "erro" | "sucesso", mensagem: string): never {
   redirect(`/recuperar-senha?${tipo}=${encodeURIComponent(mensagem)}`);
 }
 
-export async function solicitarRecuperacao(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!emailValido(email)) voltar("erro", "Informe um e-mail válido.");
-  const cliente = criarAcessoIsolado();
-  await cliente.auth.resetPasswordForEmail(email);
-  // A resposta não revela se o endereço pertence a um usuário.
-  voltar("sucesso", "Se o endereço estiver cadastrado e o envio disponível, você receberá um código. Confira também o spam. Se não chegar, aguarde antes de tentar novamente ou procure o administrador.");
+function mensagemErroRecuperacao(
+  error: { code?: string; message: string; status?: number },
+) {
+  const detalhes = `${error.code ?? ""} ${error.message}`.toLowerCase();
+
+  if (
+    detalhes.includes("email address not authorized") ||
+    detalhes.includes("email_address_not_authorized")
+  ) {
+    return "O serviço de e-mail padrão não autoriza esse destinatário. Adicione o endereço à equipe do projeto ou configure um SMTP próprio.";
+  }
+
+  if (error.status === 429 || detalhes.includes("rate limit")) {
+    return "O limite temporário de e-mails foi atingido. Aguarde alguns minutos e tente novamente.";
+  }
+
+  if (
+    detalhes.includes("redirect") &&
+    (detalhes.includes("allow") || detalhes.includes("not allowed"))
+  ) {
+    return "O endereço de retorno não está autorizado no Supabase. Revise as URLs de redirecionamento do projeto.";
+  }
+
+  return "Não foi possível enviar o e-mail agora. Aguarde um pouco e tente novamente.";
 }
 
-export async function redefinirSenha(formData: FormData) {
+export async function solicitarRecuperacao(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const token = String(formData.get("codigo") ?? "").trim();
-  const senha = String(formData.get("senha") ?? "");
-  const erroSenha = erroNovaSenha(senha, String(formData.get("confirmacao") ?? ""));
-  if (erroSenha) voltar("erro", erroSenha);
-  if (!emailValido(email) || !/^[0-9]{6,10}$/.test(token)) {
-    voltar("erro", "Informe o e-mail e o código recebido.");
+
+  if (!emailValido(email)) {
+    voltar("erro", "Informe um e-mail válido.");
   }
-  const cliente = criarAcessoIsolado();
-  const { data, error } = await cliente.auth.verifyOtp({ email, token, type: "recovery" });
-  if (error || !data.user || !data.session) {
-    voltar("erro", "Código inválido, expirado ou já utilizado. Solicite outro código.");
+
+  const supabase = await createClient();
+  const origem = await obterOrigemAplicacao();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${origem}/auth/confirm?next=/redefinir-senha`,
+  });
+
+  if (error) {
+    console.error("Falha ao solicitar recuperação de senha", {
+      code: error.code,
+      status: error.status,
+      message: error.message,
+    });
+    voltar("erro", mensagemErroRecuperacao(error));
   }
-  const { data: perfil } = await cliente.from("usuarios").select("ativo").eq("id", data.user.id).maybeSingle();
-  if (!perfil?.ativo) {
-    await cliente.auth.signOut({ scope: "local" });
-    voltar("erro", "Conta sem acesso ativo. Procure o administrador.");
-  }
-  const { error: erroAtualizacao } = await cliente.auth.updateUser({ password: senha });
-  if (erroAtualizacao) {
-    await cliente.auth.signOut({ scope: "local" });
-    voltar("erro", "Não foi possível salvar a senha. Use uma senha diferente que atenda às regras e solicite outro código.");
-  }
-  await cliente.auth.signOut({ scope: "global" });
-  voltar("sucesso", "Senha alterada. Entre no sistema com a nova senha. Seu usuário e seu histórico foram preservados.");
+
+  voltar(
+    "sucesso",
+    "Se o endereço estiver cadastrado, você receberá um link para criar uma nova senha. Confira também o spam.",
+  );
 }

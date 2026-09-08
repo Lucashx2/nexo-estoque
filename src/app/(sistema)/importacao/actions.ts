@@ -104,7 +104,7 @@ export async function importarProdutos(formData: FormData) {
   );
 
   if (!administrador) {
-    voltar("A importação exige perfil administrador.");
+    voltar("A conta não está autorizada a importar produtos neste negócio.");
   }
 
   const conteudo = (await arquivo.text()).replace(/^\uFEFF/, "");

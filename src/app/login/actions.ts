@@ -35,7 +35,7 @@ export async function entrar(formData: FormData) {
 
   if (!usuario?.ativo) {
     await supabase.auth.signOut();
-    redirecionarComErro("Usuário inativo ou sem acesso");
+    redirecionarComErro("Conta inativa ou sem acesso");
   }
 
   revalidatePath("/", "layout");

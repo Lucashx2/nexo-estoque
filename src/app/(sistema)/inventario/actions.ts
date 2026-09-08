@@ -37,8 +37,8 @@ function mensagemBanco(
     `${erro.message} ${erro.details ?? ""}`.toLowerCase();
 
   const mensagens = [
-    ["sem permissão", "Seu usuário não possui permissão para esta ação."],
-    ["perfil gestor", "A reconciliação deve ser realizada por um gestor."],
+    ["sem permissão", "Sua conta não possui permissão para esta ação."],
+    ["perfil gestor", "Não foi possível confirmar esta reconciliação."],
     ["itens sem contagem", "Registre a contagem de todos os itens antes de finalizar."],
     ["quantidade fracionada", "A unidade desse produto não permite quantidade fracionada."],
     ["produto bloqueado", "O produto está bloqueado por um inventário em andamento."],

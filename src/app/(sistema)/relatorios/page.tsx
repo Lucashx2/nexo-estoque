@@ -212,10 +212,10 @@ export default async function RelatoriosPage({
           <div className="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
             <div>
               <strong className="text-sm text-slate-900 dark:text-slate-100">
-                Cópia de segurança completa
+                Exportação dos dados do negócio
               </strong>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Baixe os dados da empresa em formato JSON.
+                Baixe os dados em JSON. O arquivo não inclui a estrutura do banco nem as credenciais de acesso.
               </p>
             </div>
 
@@ -325,13 +325,13 @@ export default async function RelatoriosPage({
               Trilha de auditoria
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Últimas ações disponíveis para o seu perfil.
+              Últimas operações registradas no seu negócio.
             </p>
           </div>
         </div>
         {!logs?.length ? (
           <p className="p-6 text-sm text-slate-500 dark:text-slate-400">
-            Nenhum registro disponível ou seu perfil não possui acesso.
+            Nenhum registro disponível para consulta.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -384,7 +384,7 @@ export default async function RelatoriosPage({
                 Configurações de controle
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Alterações exigem perfil administrador.
+                Parâmetros de controle do seu negócio.
               </p>
             </div>
           </div>
@@ -409,7 +409,7 @@ export default async function RelatoriosPage({
             </div>
             <div>
               <label htmlFor="limiteAprovacao" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                Limite de divergência (R$)
+                Limite para confirmação (R$)
               </label>
               <input id="limiteAprovacao" name="limiteAprovacao" type="number" min={0} step="0.01" required defaultValue={empresa.limite_aprovacao_inventario} className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
             </div>

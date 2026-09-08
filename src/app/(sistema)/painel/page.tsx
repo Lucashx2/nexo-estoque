@@ -2,10 +2,26 @@ import Link from "next/link";
 import {
   AlertTriangle,
   CalendarClock,
+  Filter,
   PackageX,
+  RotateCcw,
   ShoppingCart,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import {
+  calcularAcuraciaEstoque,
+  calcularCoberturaDias,
+  calcularGiroPeriodo,
+  definirPeriodoPainel,
+} from "@/lib/painel/indicadores";
+
+type PainelPageProps = {
+  searchParams: Promise<{
+    periodo?: string;
+    categoria?: string;
+    fornecedor?: string;
+  }>;
+};
 
 const moeda = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -23,18 +39,29 @@ function diferencaDias(inicio: string, fim: string) {
   );
 }
 
-export default async function PainelPage() {
+function primeiraRelacao<T>(relacao: T | T[] | null) {
+  return Array.isArray(relacao)
+    ? relacao[0] ?? null
+    : relacao;
+}
+
+export default async function PainelPage({
+  searchParams,
+}: PainelPageProps) {
+  const parametros = await searchParams;
+  const periodo = definirPeriodoPainel(parametros.periodo);
   const supabase = await createClient();
   const hoje = new Date();
-  const ha30Dias = new Date(hoje);
-  ha30Dias.setDate(ha30Dias.getDate() - 30);
-  const ha365Dias = new Date(hoje);
-  ha365Dias.setDate(ha365Dias.getDate() - 365);
+  const inicioPeriodo = new Date(hoje);
+  inicioPeriodo.setDate(inicioPeriodo.getDate() - periodo);
 
   const [
     { data: posicoes },
-    { data: movimentos30 },
-    { data: movimentosAno },
+    { data: produtos },
+    { data: categorias },
+    { data: fornecedores },
+    { data: vinculosFornecedores },
+    { data: movimentosPeriodo },
     { data: itensInventario },
     { data: pedidos },
     { data: lotes },
@@ -43,16 +70,33 @@ export default async function PainelPage() {
   ] = await Promise.all([
     supabase.from("visao_posicao_estoque").select("*"),
     supabase
-      .from("movimentos_estoque")
-      .select("tipo, quantidade, custo_unitario")
-      .gte("criado_em", ha30Dias.toISOString()),
+      .from("produtos")
+      .select("id, categoria_id")
+      .eq("ativo", true),
+    supabase
+      .from("categorias")
+      .select("id, nome")
+      .order("nome"),
+    supabase
+      .from("fornecedores")
+      .select("id, razao_social, nome_fantasia")
+      .order("razao_social"),
+    supabase
+      .from("produtos_fornecedores")
+      .select("produto_id, fornecedor_id"),
     supabase
       .from("movimentos_estoque")
-      .select("tipo, quantidade, custo_unitario")
-      .gte("criado_em", ha365Dias.toISOString()),
+      .select("produto_id, tipo, quantidade, custo_unitario")
+      .gte("criado_em", inicioPeriodo.toISOString()),
     supabase
       .from("inventario_itens")
-      .select("saldo_sistema, divergencia, status")
+      .select(`
+        produto_id,
+        saldo_sistema,
+        divergencia,
+        status,
+        inventarios (iniciado_em)
+      `)
       .in("status", ["conferido", "reconciliado"]),
     supabase
       .from("pedidos_compra")
@@ -62,18 +106,20 @@ export default async function PainelPage() {
         status,
         previsao_entrega,
         enviado_em,
-        primeiro_recebimento_em
+        primeiro_recebimento_em,
+        fornecedor_id,
+        pedidos_compra_itens (produto_id)
       `)
       .order("criado_em", { ascending: false }),
     supabase
       .from("lotes")
-      .select("id, validade, quantidade_disponivel")
+      .select("id, produto_id, validade, quantidade_disponivel")
       .gt("quantidade_disponivel", 0)
       .not("validade", "is", null)
       .order("validade"),
     supabase
       .from("visao_sugestoes_compra")
-      .select("produto_id")
+      .select("produto_id, fornecedor_id")
       .gt("quantidade_sugerida", 0),
     supabase
       .from("empresas")
@@ -81,48 +127,119 @@ export default async function PainelPage() {
       .single(),
   ]);
 
+  const categoriaSelecionada = categorias?.find(
+    (categoria) => categoria.id === parametros.categoria,
+  );
+  const fornecedorSelecionado = fornecedores?.find(
+    (fornecedor) => fornecedor.id === parametros.fornecedor,
+  );
+  const produtosDoFornecedor = new Set(
+    vinculosFornecedores
+      ?.filter(
+        (vinculo) =>
+          !fornecedorSelecionado ||
+          vinculo.fornecedor_id === fornecedorSelecionado.id,
+      )
+      .map((vinculo) => vinculo.produto_id) ?? [],
+  );
+  const produtosSelecionados = new Set(
+    produtos
+      ?.filter(
+        (produto) =>
+          (!categoriaSelecionada ||
+            produto.categoria_id === categoriaSelecionada.id) &&
+          (!fornecedorSelecionado ||
+            produtosDoFornecedor.has(produto.id)),
+      )
+      .map((produto) => produto.id) ?? [],
+  );
+  const filtrarProduto = (produtoId: string) =>
+    produtosSelecionados.has(produtoId);
+  const posicoesFiltradas =
+    posicoes?.filter((item) => filtrarProduto(item.produto_id)) ?? [];
+  const movimentosFiltrados =
+    movimentosPeriodo?.filter((movimento) =>
+      filtrarProduto(movimento.produto_id),
+    ) ?? [];
+  const itensInventarioFiltrados =
+    itensInventario?.filter((item) => {
+      const inventario = primeiraRelacao(item.inventarios);
+      return (
+        filtrarProduto(item.produto_id) &&
+        inventario?.iniciado_em &&
+        new Date(inventario.iniciado_em) >= inicioPeriodo
+      );
+    }) ?? [];
+  const pedidosFiltrados =
+    pedidos?.filter((pedido) => {
+      if (
+        fornecedorSelecionado &&
+        pedido.fornecedor_id !== fornecedorSelecionado.id
+      ) {
+        return false;
+      }
+
+      if (!categoriaSelecionada) {
+        return true;
+      }
+
+      return pedido.pedidos_compra_itens?.some((item) =>
+        filtrarProduto(item.produto_id),
+      );
+    }) ?? [];
+  const lotesFiltrados =
+    lotes?.filter((lote) => filtrarProduto(lote.produto_id)) ?? [];
+  const sugestoesFiltradas =
+    sugestoes?.filter(
+      (sugestao) =>
+        filtrarProduto(sugestao.produto_id) &&
+        (!fornecedorSelecionado ||
+          sugestao.fornecedor_id === fornecedorSelecionado.id),
+    ) ?? [];
+
   const capitalEstoque =
-    posicoes?.reduce(
+    posicoesFiltradas.reduce(
       (total, item) => total + Number(item.valor_estoque),
       0,
-    ) ?? 0;
-  const produtosAtivos = posicoes?.length ?? 0;
+    );
+  const produtosAtivos = posicoesFiltradas.length;
   const rupturas =
-    posicoes?.filter((item) => item.situacao === "ruptura") ?? [];
+    posicoesFiltradas.filter((item) => item.situacao === "ruptura");
   const estoquesBaixos =
-    posicoes?.filter((item) => item.situacao === "baixo") ?? [];
+    posicoesFiltradas.filter((item) => item.situacao === "baixo");
   const taxaRuptura = produtosAtivos
     ? (rupturas.length / produtosAtivos) * 100
     : 0;
 
   const totalSistema =
-    itensInventario?.reduce(
+    itensInventarioFiltrados.reduce(
       (total, item) => total + Math.abs(Number(item.saldo_sistema)),
       0,
-    ) ?? 0;
+    );
   const totalDivergencia =
-    itensInventario?.reduce(
+    itensInventarioFiltrados.reduce(
       (total, item) => total + Math.abs(Number(item.divergencia ?? 0)),
       0,
-    ) ?? 0;
-  const acuracia = totalSistema > 0
-    ? Math.max(0, 100 - (totalDivergencia / totalSistema) * 100)
-    : itensInventario?.length
-      ? 100
-      : 0;
+    );
+  const acuracia = calcularAcuraciaEstoque(
+    totalSistema,
+    totalDivergencia,
+    itensInventarioFiltrados.length,
+  );
 
   const pedidosAbertos =
-    pedidos?.filter((pedido) =>
+    pedidosFiltrados.filter((pedido) =>
       [
         "rascunho",
         "em_revisao",
         "aprovado",
+        "rejeitado",
         "enviado",
         "parcialmente_recebido",
       ].includes(pedido.status),
-    ) ?? [];
-  const saidas30 =
-    movimentos30?.reduce(
+    );
+  const saidasPeriodo =
+    movimentosFiltrados.reduce(
       (total, movimento) =>
         total +
         (movimento.tipo === "saida"
@@ -131,17 +248,19 @@ export default async function PainelPage() {
             ? -Number(movimento.quantidade)
             : 0),
       0,
-    ) ?? 0;
+    );
   const saldoDisponivel =
-    posicoes?.reduce(
+    posicoesFiltradas.reduce(
       (total, item) => total + Number(item.quantidade_disponivel),
       0,
-    ) ?? 0;
-  const coberturaDias = saidas30 > 0
-    ? saldoDisponivel / (saidas30 / 30)
-    : 0;
-  const custoSaidasAno =
-    movimentosAno?.reduce(
+    );
+  const coberturaDias = calcularCoberturaDias(
+    saldoDisponivel,
+    saidasPeriodo,
+    periodo,
+  );
+  const custoSaidasPeriodo =
+    movimentosFiltrados.reduce(
       (total, movimento) =>
         total +
         (movimento.tipo === "saida"
@@ -152,12 +271,13 @@ export default async function PainelPage() {
               Number(movimento.custo_unitario ?? 0)
             : 0),
       0,
-    ) ?? 0;
-  const giro = capitalEstoque > 0
-    ? custoSaidasAno / capitalEstoque
-    : 0;
+    );
+  const giro = calcularGiroPeriodo(
+    custoSaidasPeriodo,
+    capitalEstoque,
+  );
   const perdasAjustes =
-    movimentos30?.reduce(
+    movimentosFiltrados.reduce(
       (total, movimento) =>
         total +
         (["ajuste_entrada", "ajuste_saida"].includes(movimento.tipo)
@@ -165,20 +285,22 @@ export default async function PainelPage() {
             Number(movimento.custo_unitario ?? 0)
           : 0),
       0,
-    ) ?? 0;
+    );
 
   const prazosReais =
-    pedidos
-      ?.filter(
+    pedidosFiltrados
+      .filter(
         (pedido) =>
-          pedido.enviado_em && pedido.primeiro_recebimento_em,
+          pedido.enviado_em &&
+          pedido.primeiro_recebimento_em &&
+          new Date(pedido.primeiro_recebimento_em) >= inicioPeriodo,
       )
       .map((pedido) =>
         diferencaDias(
           pedido.enviado_em!,
           pedido.primeiro_recebimento_em!,
         ),
-      ) ?? [];
+      );
   const leadTimeReal = prazosReais.length
     ? prazosReais.reduce((total, prazo) => total + prazo, 0) /
       prazosReais.length
@@ -190,22 +312,22 @@ export default async function PainelPage() {
       (empresa?.dias_sem_movimento ?? 90),
   );
   const semMovimento =
-    posicoes?.filter(
+    posicoesFiltradas.filter(
       (item) =>
         !item.ultima_movimentacao ||
         new Date(item.ultima_movimentacao) < limiteSemMovimento,
-    ) ?? [];
+    );
   const limiteValidade = new Date(hoje);
   limiteValidade.setDate(
     limiteValidade.getDate() +
       (empresa?.dias_alerta_validade ?? 30),
   );
   const lotesEmAlerta =
-    lotes?.filter(
+    lotesFiltrados.filter(
       (lote) =>
         lote.validade &&
         new Date(`${lote.validade}T23:59:59`) <= limiteValidade,
-    ) ?? [];
+    );
   const pedidosAtrasados = pedidosAbertos.filter(
     (pedido) =>
       pedido.previsao_entrega &&
@@ -226,23 +348,38 @@ export default async function PainelPage() {
     },
     {
       titulo: "Acurácia",
-      valor: itensInventario?.length
+      valor: itensInventarioFiltrados.length
         ? `${decimal.format(acuracia)}%`
         : "—",
-      descricao: `${itensInventario?.length ?? 0} item(ns) conferido(s)`,
+      descricao:
+        `${itensInventarioFiltrados.length} item(ns) ` +
+        "conferido(s) no período",
     },
     {
       titulo: "Pedidos em aberto",
       valor: String(pedidosAbertos.length),
-      descricao: `${sugestoes?.length ?? 0} sugestão(ões) de compra`,
+      descricao: `${sugestoesFiltradas.length} sugestão(ões) de compra`,
     },
   ];
 
   const indicadoresOperacionais = [
-    ["Cobertura", saidas30 > 0 ? `${decimal.format(coberturaDias)} dias` : "—"],
-    ["Giro anual", capitalEstoque > 0 ? `${decimal.format(giro)}x` : "—"],
-    ["Perdas e ajustes (30 dias)", moeda.format(perdasAjustes)],
-    ["Lead time real", prazosReais.length ? `${decimal.format(leadTimeReal)} dias` : "—"],
+    [
+      "Cobertura",
+      saidasPeriodo > 0
+        ? `${decimal.format(coberturaDias)} dias`
+        : "—",
+    ],
+    [
+      `Giro (${periodo} dias)`,
+      capitalEstoque > 0 ? `${decimal.format(giro)}x` : "—",
+    ],
+    [`Perdas e ajustes (${periodo} dias)`, moeda.format(perdasAjustes)],
+    [
+      `Lead time real (${periodo} dias)`,
+      prazosReais.length
+        ? `${decimal.format(leadTimeReal)} dias`
+        : "—",
+    ],
     ["Sem movimentação", String(semMovimento.length)],
   ];
 
@@ -260,6 +397,102 @@ export default async function PainelPage() {
           operação.
         </p>
       </header>
+
+      <section className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
+          <Filter
+            size={18}
+            className="text-emerald-700 dark:text-emerald-400"
+          />
+          <h2 className="font-semibold">Filtros do painel</h2>
+        </div>
+        <form
+          method="get"
+          className="mt-4 grid gap-4 md:grid-cols-3 xl:grid-cols-[1fr_1.4fr_1.4fr_auto] xl:items-end"
+        >
+          <div>
+            <label
+              htmlFor="periodo"
+              className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Período
+            </label>
+            <select
+              id="periodo"
+              name="periodo"
+              defaultValue={String(periodo)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              <option value="30">Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+              <option value="365">Últimos 365 dias</option>
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="categoria"
+              className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Categoria
+            </label>
+            <select
+              id="categoria"
+              name="categoria"
+              defaultValue={categoriaSelecionada?.id ?? ""}
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              <option value="">Todas as categorias</option>
+              {categorias?.map((categoria) => (
+                <option key={categoria.id} value={categoria.id}>
+                  {categoria.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="fornecedor"
+              className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Fornecedor
+            </label>
+            <select
+              id="fornecedor"
+              name="fornecedor"
+              defaultValue={fornecedorSelecionado?.id ?? ""}
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            >
+              <option value="">Todos os fornecedores</option>
+              {fornecedores?.map((fornecedor) => (
+                <option key={fornecedor.id} value={fornecedor.id}>
+                  {fornecedor.nome_fantasia || fornecedor.razao_social}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2 md:col-span-3 xl:col-span-1">
+            <button
+              type="submit"
+              className="flex-1 rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+            >
+              Aplicar
+            </button>
+            {(periodo !== 30 || categoriaSelecionada || fornecedorSelecionado) && (
+              <Link
+                href="/painel"
+                aria-label="Limpar filtros"
+                className="rounded-lg border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <RotateCcw size={18} />
+              </Link>
+            )}
+          </div>
+        </form>
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          O período é usado nos indicadores históricos. Categoria e
+          fornecedor também filtram os saldos e alertas atuais.
+        </p>
+      </section>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {indicadores.map((indicador) => (
@@ -345,7 +578,7 @@ export default async function PainelPage() {
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">
             Prioridades de compra
           </h2>
-          {!sugestoes?.length ? (
+          {!sugestoesFiltradas.length ? (
             <div className="mt-5 rounded-lg border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 Nenhuma sugestão ativa.
@@ -356,7 +589,7 @@ export default async function PainelPage() {
               <div className="flex items-center gap-3 rounded-lg bg-emerald-50 p-5 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                 <AlertTriangle size={22} />
                 <div>
-                  <strong>{sugestoes.length} item(ns)</strong>
+                  <strong>{sugestoesFiltradas.length} item(ns)</strong>
                   <p className="text-sm">
                     Atingiram o ponto de reposição.
                   </p>

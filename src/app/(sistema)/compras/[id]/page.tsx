@@ -3,10 +3,8 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
-  Clock3,
   PackageCheck,
   Send,
-  XCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -39,9 +37,9 @@ const dataHora = new Intl.DateTimeFormat("pt-BR", {
 
 const nomesStatus: Record<string, string> = {
   rascunho: "Rascunho",
-  em_revisao: "Em revisão",
-  aprovado: "Aprovado",
-  rejeitado: "Rejeitado",
+  em_revisao: "Aguardando envio",
+  aprovado: "Pronto para envio",
+  rejeitado: "Revisão necessária",
   enviado: "Enviado",
   parcialmente_recebido: "Parcialmente recebido",
   recebido: "Recebido",
@@ -79,8 +77,6 @@ export default async function PedidoPage({
         observacao,
         valor_total,
         criado_por,
-        aprovado_por,
-        aprovado_em,
         enviado_em,
         primeiro_recebimento_em,
         recebido_em,
@@ -129,18 +125,11 @@ export default async function PedidoPage({
     notFound();
   }
 
-  const idsUsuarios = [pedido.criado_por, pedido.aprovado_por].filter(
-    (usuarioId): usuarioId is string => Boolean(usuarioId),
-  );
-  const { data: usuarios } = idsUsuarios.length
-    ? await supabase
-        .from("usuarios")
-        .select("id, nome")
-        .in("id", idsUsuarios)
-    : { data: [] };
-  const nomesUsuarios = new Map(
-    usuarios?.map((usuario) => [usuario.id, usuario.nome]) ?? [],
-  );
+  const { data: responsavel } = await supabase
+    .from("usuarios")
+    .select("nome")
+    .eq("id", pedido.criado_por)
+    .maybeSingle();
   const fornecedor = primeiraRelacao(pedido.fornecedores);
   const podeReceber = ["enviado", "parcialmente_recebido"].includes(
     pedido.status,
@@ -151,13 +140,13 @@ export default async function PedidoPage({
     Array<{ status: string; rotulo: string; destaque?: boolean }>
   > = {
     rascunho: [
-      { status: "em_revisao", rotulo: "Enviar para revisão", destaque: true },
+      { status: "enviado", rotulo: "Marcar como enviado", destaque: true },
     ],
     em_revisao: [
-      { status: "aprovado", rotulo: "Aprovar", destaque: true },
+      { status: "enviado", rotulo: "Marcar como enviado", destaque: true },
     ],
     rejeitado: [
-      { status: "rascunho", rotulo: "Retornar ao rascunho", destaque: true },
+      { status: "enviado", rotulo: "Marcar como enviado", destaque: true },
     ],
     aprovado: [
       { status: "enviado", rotulo: "Marcar como enviado", destaque: true },
@@ -211,7 +200,7 @@ export default async function PedidoPage({
         </div>
       )}
 
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="mb-6 grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <span className="text-sm text-slate-500 dark:text-slate-400">
             Criado em
@@ -220,7 +209,7 @@ export default async function PedidoPage({
             {dataHora.format(new Date(pedido.criado_em))}
           </strong>
           <small className="text-slate-500 dark:text-slate-400">
-            {nomesUsuarios.get(pedido.criado_por) ?? "—"}
+            {responsavel?.nome ?? "—"}
           </small>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -234,21 +223,6 @@ export default async function PedidoPage({
                 )
               : "Não informada"}
           </strong>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <span className="text-sm text-slate-500 dark:text-slate-400">
-            Aprovação
-          </span>
-          <strong className="mt-2 block text-slate-900 dark:text-slate-100">
-            {pedido.aprovado_em
-              ? dataHora.format(new Date(pedido.aprovado_em))
-              : "Pendente"}
-          </strong>
-          <small className="text-slate-500 dark:text-slate-400">
-            {pedido.aprovado_por
-              ? nomesUsuarios.get(pedido.aprovado_por)
-              : "—"}
-          </small>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <span className="text-sm text-slate-500 dark:text-slate-400">
@@ -532,43 +506,13 @@ export default async function PedidoPage({
                         : "rounded-lg border border-slate-300 px-5 py-3 font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
                     }
                   >
-                    {acao.status === "em_revisao" && <Clock3 size={18} />}
-                    {acao.status === "aprovado" && <CheckCircle2 size={18} />}
                     {acao.status === "enviado" && <Send size={18} />}
+                    {acao.status === "encerrado" && <CheckCircle2 size={18} />}
                     {acao.rotulo}
                   </button>
                 </form>
               ))}
             </div>
-
-            {pedido.status === "em_revisao" && (
-              <form action={alterarStatusPedido} className="mt-5">
-                <input type="hidden" name="pedidoId" value={pedido.id} />
-                <input type="hidden" name="novoStatus" value="rejeitado" />
-                <label
-                  htmlFor="motivoRejeicao"
-                  className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
-                >
-                  Motivo da rejeição
-                </label>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <input
-                    id="motivoRejeicao"
-                    name="observacao"
-                    required
-                    maxLength={500}
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-red-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-300 px-5 py-3 font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
-                  >
-                    <XCircle size={18} />
-                    Rejeitar
-                  </button>
-                </div>
-              </form>
-            )}
 
             {pedido.status === "parcialmente_recebido" && (
               <form action={alterarStatusPedido} className="mt-5">

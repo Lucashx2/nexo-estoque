@@ -1,9 +1,14 @@
 import Link from "next/link";
+import {
+  CampoAcesso,
+  FormularioAcesso,
+} from "@/components/conta/formulario-acesso";
 import { entrar } from "./actions";
 
 type LoginPageProps = {
   searchParams: Promise<{
     erro?: string;
+    sucesso?: string;
   }>;
 };
 
@@ -29,57 +34,52 @@ export default async function LoginPage({
           </p>
         </div>
 
-        <form action={entrar} className="space-y-5">
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              E-mail
-            </label>
-
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="senha"
-              className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Senha
-            </label>
-
-            <input
-              id="senha"
-              name="senha"
-              type="password"
-              autoComplete="current-password"
-              required
-              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-          </div>
+        <FormularioAcesso action={entrar} texto="Entrar">
+          <CampoAcesso
+            nome="email"
+            titulo="E-mail"
+            tipo="email"
+            autoComplete="email"
+          />
+          <CampoAcesso
+            nome="senha"
+            titulo="Senha"
+            tipo="password"
+            autoComplete="current-password"
+          />
 
           {parametros.erro && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
               {parametros.erro}
             </p>
           )}
 
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white hover:bg-emerald-800"
+          {parametros.sucesso && (
+            <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+              {parametros.sucesso}
+            </p>
+          )}
+
+          <div className="text-right">
+            <Link
+              href="/recuperar-senha"
+              className="text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              Esqueci minha senha
+            </Link>
+          </div>
+
+        </FormularioAcesso>
+
+        <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-300">
+          Ainda não tem uma conta?{" "}
+          <Link
+            href="/registro"
+            className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
           >
-            Entrar
-          </button>
-        </form>
-        <Link href="/recuperar-senha" className="mt-5 block text-center text-sm font-semibold text-emerald-700 dark:text-emerald-400">Esqueci minha senha</Link>
+            Criar conta
+          </Link>
+        </p>
       </section>
     </main>
   );

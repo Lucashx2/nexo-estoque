@@ -112,7 +112,7 @@ export async function registrarSaida(
 
     if (detalhes.includes("sem permissão")) {
       mensagem =
-        "Seu usuário não possui permissão para registrar saídas.";
+        "Sua conta não possui permissão para registrar saídas.";
     } else if (
       detalhes.includes("produto inválido")
     ) {
